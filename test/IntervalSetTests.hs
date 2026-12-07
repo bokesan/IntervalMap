@@ -190,6 +190,9 @@ prop_splitIntersecting i (IS s) = let (lo,c,hi) = splitIntersecting s i in
 
 prop_readShow (IS s) =            s == read (show s)
 
+prop_showCanonical (IS s) =       show s == show (fromList (L.reverse (toList s))) &&
+                                  toList s == toAscList s
+
 
 prop_containing :: IS -> Int -> Bool
 prop_containing (IS s) n =        let s' = s `containing` n in
@@ -284,4 +287,5 @@ main = do
          check prop_within "within"
          check prop_flattenWithMonotonic "flattenWithMonotonic"
          check prop_readShow "read/show"
+         check prop_showCanonical "show is independent of tree shape"
          exitSuccess

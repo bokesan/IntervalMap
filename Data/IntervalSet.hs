@@ -653,12 +653,10 @@ toAscList' m xs = foldr (:) xs m
 
 
 
--- | /O(n)/. The list of all values in the set, in no particular order.
+-- | /O(n)/. The list of all values in the set, in ascending order.
+-- Same as 'toAscList'.
 toList :: IntervalSet k -> [k]
-toList s = go s []
-  where
-    go Nil              xs = xs
-    go (Node _ k _ l r) xs = k : go l (go r xs)
+toList s = toAscList s
 
 -- | /O(n)/. The list of all values in the set, in descending order.
 toDescList :: IntervalSet k -> [k]
