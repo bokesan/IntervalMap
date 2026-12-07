@@ -296,7 +296,7 @@ prop_insertWith (IMI m) (II i) v = let m' = M.insertWith (+) i v m in
                                    else
                                       M.valid m' && m' M.! i == v && M.size m' == M.size m + 1
 
-prop_insertWith' (IMI m) (II i) v = let m' = M.insertWith' (+) i v m in
+prop_insertWithStrict (IMI m) (II i) v = let m' = S.insertWith (+) i v m in
                                     if M.member i m then
                                        M.valid m' && m' M.! i == m M.! i + v && M.size m' == M.size m
                                     else
@@ -307,8 +307,8 @@ prop_insertLookupWithKey (IMI m) (II i) v =
     (Nothing, m')  -> M.valid m' && M.notMember i m && m' M.! i == v
     (Just old, m') -> M.valid m' && m M.! i == old && m' M.! i == upperBound i + v + old
 
-prop_insertLookupWithKey' (IMI m) (II i) v =
-  case M.insertLookupWithKey' (\k new old -> upperBound k + new + old) i v m of
+prop_insertLookupWithKeyStrict (IMI m) (II i) v =
+  case S.insertLookupWithKey (\k new old -> upperBound k + new + old) i v m of
     (Nothing, m')  -> M.valid m' && M.notMember i m && m' M.! i == v
     (Just old, m') -> M.valid m' && m M.! i == old && m' M.! i == upperBound i + v + old
 
@@ -565,9 +565,9 @@ main = do
           check prop_updateMax_u "updateMax update"
           check prop_updateMax_d "updateMax delete"
           check prop_insertWith "insertWith"
-          check prop_insertWith' "insertWith'"
+          check prop_insertWithStrict "insertWith (strict)"
           check prop_insertLookupWithKey "insertLookupWithKey"
-          check prop_insertLookupWithKey' "insertLookupWithKey'"
+          check prop_insertLookupWithKeyStrict "insertLookupWithKey (strict)"
           check prop_map "map"
           check prop_mapAccum "mapAccum"
           check prop_foldr "foldr"

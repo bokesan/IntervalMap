@@ -1,4 +1,8 @@
 0.7.0.0  Require GHC 9.2 or later (base >= 4.16).
+         Breaking: removed the deprecated functions insertWith', insertWithKey',
+           insertLookupWithKey', fold and foldWithKey from Data.IntervalMap.
+           Use insertWith etc. from Data.IntervalMap.Strict, and foldr and
+           foldrWithKey instead.
          Breaking: fromAscListWith and fromAscListWithKey now apply the combining
            function as f new old, like fromListWith and Data.Map.
          Breaking: unionsWith is now foldl (unionWith f) empty, as documented;
