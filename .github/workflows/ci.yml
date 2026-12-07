@@ -11,14 +11,20 @@ permissions:
 
 jobs:
   build:
-
+    name: GHC ${{ matrix.ghc }}
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep in sync with Tested-With in IntervalMap.cabal.
+        ghc: ['9.2', '9.6', '9.8', '9.10', '9.12']
 
     steps:
     - uses: actions/checkout@v6
     - uses: haskell-actions/setup@v2
       with:
-        ghc-version: '9.6'
+        ghc-version: ${{ matrix.ghc }}
         cabal-version: '3.14.2.0'
 
     - name: Cache
@@ -27,11 +33,10 @@ jobs:
         cache-name: cache-cabal
       with:
         path: ~/.cabal
-        key: ${{ runner.os }}-build-${{ env.cache-name }}-${{ hashFiles('**/*.cabal') }}-${{ hashFiles('**/cabal.project') }}
+        key: ${{ runner.os }}-ghc-${{ matrix.ghc }}-build-${{ env.cache-name }}-${{ hashFiles('**/*.cabal') }}-${{ hashFiles('**/cabal.project') }}
         restore-keys: |
-          ${{ runner.os }}-build-${{ env.cache-name }}-
-          ${{ runner.os }}-build-
-          ${{ runner.os }}-
+          ${{ runner.os }}-ghc-${{ matrix.ghc }}-build-${{ env.cache-name }}-
+          ${{ runner.os }}-ghc-${{ matrix.ghc }}-build-
 
     - name: Install dependencies
       run: |
