@@ -11,15 +11,37 @@ permissions:
 
 jobs:
   build:
-
+    name: GHC ${{ matrix.ghc }}
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep in sync with Tested-With in IntervalMap.cabal.
+        ghc: ['9.2', '9.6', '9.8', '9.10', '9.12']
 
     steps:
     - uses: actions/checkout@v6
     - uses: haskell-actions/setup@v2
       with:
-        ghc-version: '9.6'
+        ghc-version: ${{ matrix.ghc }}
         cabal-version: '3.14.2.0'
+
+    # GHC 9.2 is configured to link with gold, which current Ubuntu runner
+    # images no longer provide. Fall back to the default linker. The flag is
+    # set both in GHC's settings file and in the hsc2hs wrapper script.
+    - name: Use default linker for GHC 9.2
+      if: matrix.ghc == '9.2'
+      run: |
+        prefix=$(realpath "$(ghc --print-libdir)/../../..")
+        files=$(grep -rlI -- '-fuse-ld=gold' "$prefix" || true)
+        if [ -n "$files" ]; then
+          echo "Removing -fuse-ld=gold from:"; echo "$files"
+          echo "$files" | xargs sed -i 's/-fuse-ld=gold//g'
+        fi
+        if grep -rqI -- '-fuse-ld=gold' "$prefix"; then
+          echo "-fuse-ld=gold still present under $prefix"; exit 1
+        fi
 
     - name: Cache
       uses: actions/cache@v5
@@ -27,11 +49,10 @@ jobs:
         cache-name: cache-cabal
       with:
         path: ~/.cabal
-        key: ${{ runner.os }}-build-${{ env.cache-name }}-${{ hashFiles('**/*.cabal') }}-${{ hashFiles('**/cabal.project') }}
+        key: ${{ runner.os }}-ghc-${{ matrix.ghc }}-build-${{ env.cache-name }}-${{ hashFiles('**/*.cabal') }}-${{ hashFiles('**/cabal.project') }}
         restore-keys: |
-          ${{ runner.os }}-build-${{ env.cache-name }}-
-          ${{ runner.os }}-build-
-          ${{ runner.os }}-
+          ${{ runner.os }}-ghc-${{ matrix.ghc }}-build-${{ env.cache-name }}-
+          ${{ runner.os }}-ghc-${{ matrix.ghc }}-build-
 
     - name: Install dependencies
       run: |

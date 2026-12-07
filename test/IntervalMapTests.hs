@@ -7,6 +7,9 @@ import Test.QuickCheck.Test (isSuccess)
 import Data.List ((\\), sort, sortBy, minimumBy)
 import Data.Maybe (isNothing)
 import Control.Monad (foldM)
+import Control.Exception (SomeException, evaluate, try)
+
+import qualified Data.IntervalMap.Strict as S
 
 import Data.IntervalMap as M
 import Data.IntervalMap.Interval
@@ -293,7 +296,7 @@ prop_insertWith (IMI m) (II i) v = let m' = M.insertWith (+) i v m in
                                    else
                                       M.valid m' && m' M.! i == v && M.size m' == M.size m + 1
 
-prop_insertWith' (IMI m) (II i) v = let m' = M.insertWith' (+) i v m in
+prop_insertWithStrict (IMI m) (II i) v = let m' = S.insertWith (+) i v m in
                                     if M.member i m then
                                        M.valid m' && m' M.! i == m M.! i + v && M.size m' == M.size m
                                     else
@@ -304,8 +307,8 @@ prop_insertLookupWithKey (IMI m) (II i) v =
     (Nothing, m')  -> M.valid m' && M.notMember i m && m' M.! i == v
     (Just old, m') -> M.valid m' && m M.! i == old && m' M.! i == upperBound i + v + old
 
-prop_insertLookupWithKey' (IMI m) (II i) v =
-  case M.insertLookupWithKey' (\k new old -> upperBound k + new + old) i v m of
+prop_insertLookupWithKeyStrict (IMI m) (II i) v =
+  case S.insertLookupWithKey (\k new old -> upperBound k + new + old) i v m of
     (Nothing, m')  -> M.valid m' && M.notMember i m && m' M.! i == v
     (Just old, m') -> M.valid m' && m M.! i == old && m' M.! i == upperBound i + v + old
 
@@ -382,6 +385,11 @@ prop_unionWithKey (IMI m1) (IMI m2) =  M.size m' == M.size m1 + numNotInM1 0 (M.
     
 
 prop_unions ims = M.unions ms == Prelude.foldl M.union empty ms
+  where ms = [m | IMI m <- ims]
+
+-- unionsWith must agree with its definition even for a non-associative function.
+prop_unionsWith ims = M.unionsWith (-) ms == Prelude.foldl (M.unionWith (-)) empty ms &&
+                      S.unionsWith (-) ms == Prelude.foldl (S.unionWith (-)) empty ms
   where ms = [m | IMI m <- ims]
 
 
@@ -469,6 +477,34 @@ mfilter p m = M.filterWithKey (\k _ -> p k) m
     
 prop_readShow (IMI m) = m == read (show m)
 
+-- fromAscListWith must apply the combining function like fromListWith.
+prop_fromAscListWith :: [(II,Int)] -> Bool
+prop_fromAscListWith lyst = M.valid m && M.toList m == M.toList (M.fromListWith (++) xs)
+  where
+    xs = sortBy (\(k1,_) (k2,_) -> compare k1 k2) [(k, show v) | (II k, v) <- lyst, not (isEmpty k)]
+    m = M.fromAscListWith (++) xs
+
+prop_fromAscListWithStrict :: [(II,Int)] -> Bool
+prop_fromAscListWithStrict lyst = S.valid m && S.toList m == S.toList (S.fromListWith (++) xs)
+  where
+    xs = sortBy (\(k1,_) (k2,_) -> compare k1 k2) [(k, show v) | (II k, v) <- lyst, not (isEmpty k)]
+    m = S.fromAscListWith (++) xs
+
+-- The construction functions of the strict API must force the values.
+prop_strictConstruction :: Property
+prop_strictConstruction = ioProperty $ fmap and $ sequence
+    [ isBottom (S.fromAscList [(a, undefined), (b, 1)])
+    , isBottom (S.fromAscListWith (+) [(a, undefined), (b, 1)])
+    , isBottom (S.fromAscListWithKey (\_ x y -> x + y) [(a, 1), (b, undefined)])
+    , isBottom (S.fromDistinctAscList [(a, 1), (b, undefined)])
+    ]
+  where
+    a = ClosedInterval 1 2
+    b = ClosedInterval 3 4
+    isBottom :: S.IntervalMap Int Int -> IO Bool
+    isBottom m = do r <- try (evaluate m)
+                    return (either (\e -> const True (e :: SomeException)) (const False) r)
+
 prop_flatten (IMI m) = let m' = M.flattenWith (+) m in
                        M.valid m' &&
                        sum (M.elems m) == sum (M.elems m') &&
@@ -529,19 +565,22 @@ main = do
           check prop_updateMax_u "updateMax update"
           check prop_updateMax_d "updateMax delete"
           check prop_insertWith "insertWith"
-          check prop_insertWith' "insertWith'"
+          check prop_insertWithStrict "insertWith (strict)"
           check prop_insertLookupWithKey "insertLookupWithKey"
-          check prop_insertLookupWithKey' "insertLookupWithKey'"
+          check prop_insertLookupWithKeyStrict "insertLookupWithKey (strict)"
           check prop_map "map"
           check prop_mapAccum "mapAccum"
           check prop_foldr "foldr"
           check prop_fromAscList "fromAscList"
+          check prop_fromAscListWith "fromAscListWith"
+          check prop_fromAscListWithStrict "fromAscListWith (strict)"
           check prop_adjust "adjust"
           check prop_update "update"
           check prop_alter "alter"
           check prop_union "union"
           check prop_unionWithKey "unionWithKey"
           check prop_unions "unions"
+          check prop_unionsWith "unionsWith"
           check prop_difference "difference"
           check prop_intersection "intersection"
           check prop_filter "filter"
@@ -554,6 +593,7 @@ main = do
           check prop_properSubmap "proper submap"
           check prop_flatten "flattenWith"
           check prop_readShow "read/show"
+          check prop_strictConstruction "strict construction"
           putStrLn ("deep100L: " ++ show (M.showStats deep100L))
           putStrLn ("deep100R: " ++ show (M.showStats deep100R))
           exitSuccess

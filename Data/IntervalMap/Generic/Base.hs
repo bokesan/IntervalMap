@@ -21,11 +21,14 @@
 -- Since many function names (but not the type name) clash with
 -- /Prelude/ names, this module is usually imported @qualified@, e.g.
 --
--- >  import Data.Generic.IntervalMap.Strict (IntervalMap)
--- >  import qualified Data.Generic.IntervalMap.Strict as IM
+-- >  import Data.IntervalMap.Generic.Strict (IntervalMap)
+-- >  import qualified Data.IntervalMap.Generic.Strict as IM
 --
 -- It offers most of the same functions as 'Data.Map', but the key type must be an
 -- instance of 'Interval'.
+--
+-- The 'Ord' instance of the key type must order intervals by lower bound
+-- first; see 'Interval' for the exact requirement. 'genericCompare' does this.
 -- Some functions differ in asymptotic performance (for example 'size') or have not
 -- been tuned for efficiency as much as their equivalents in 'Data.Map' (in
 -- particular the various set functions).
@@ -204,9 +207,7 @@ import Prelude hiding (Foldable(..), lookup, map, filter, splitAt)
 import Data.Maybe (fromMaybe, fromJust)
 import Data.Bits (shiftR, (.&.))
 import qualified Data.Semigroup as Sem
-import Data.Monoid (Monoid(..))
-import Control.Applicative (Applicative(..), (<$>), (<|>))
-import Data.Traversable (Traversable(traverse))
+import Control.Applicative ((<|>))
 import qualified Data.Foldable as Foldable
 import qualified Data.List as L
 import qualified Data.Set as Set
@@ -522,7 +523,7 @@ insertWithKey f key value mp  =  key `seq` turnBlack (ins mp)
       case compare key k of
         LT -> balanceL color k v (ins l) r
         GT -> balanceR color k v l (ins r)
-        EQ -> Node color k m (f k value v) l r
+        EQ -> Node color k m (f key value v) l r
 
 -- | /O(log n)/. Combine insert with old values retrieval.
 insertLookupWithKey :: (Interval k e, Ord k) => (k -> v -> v -> v) -> k -> v -> IntervalMap k v -> (Maybe v, IntervalMap k v)
@@ -539,7 +540,7 @@ insertLookupWithKey f key value mp  =  key `seq` (oldval, turnBlack mp')
         GT -> case ins r of
                  (x@(Just _), t') -> (x, Node color k m v l t')
                  (Nothing, t') -> (Nothing, balanceR color k v l t')
-        EQ -> (Just v, Node color k m (f k value v) l r)
+        EQ -> (Just v, Node color k m (f key value v) l r)
 
 
 balanceL :: (Interval k e) => Color -> k -> v -> IntervalMap k v -> IntervalMap k v -> IntervalMap k v
@@ -571,7 +572,7 @@ findMin Nil = error "IntervalMap.findMin: empty map"
 findMax :: IntervalMap k v -> (k, v)
 findMax (Node _ k _ v _ Nil) = (k,v)
 findMax (Node _ _ _ _ _ r) = findMax r
-findMax Nil = error "IntervalMap.findMin: empty map"
+findMax Nil = error "IntervalMap.findMax: empty map"
 
 -- | /O(log n)/. Returns the smallest key and its associated value.
 lookupMin :: IntervalMap k v -> Maybe (k, v)
@@ -942,20 +943,20 @@ unionWithKey f m1 m2 = fromDistinctAscList (ascListUnion f (toAscList m1) (toAsc
 -- | The union of a list of maps:
 --   (@'unions' == 'Prelude.foldl' 'union' 'empty'@).
 unions :: (Interval k e, Ord k) => [IntervalMap k a] -> IntervalMap k a
-unions ms = unionsWith const ms
+unions []  = empty
+unions [m] = m
+unions ms  = fromDistinctAscList (mergeAll (L.map toAscList ms))
+  where
+    -- merge pairwise; left-biased union is associative, so the grouping does not matter
+    mergeAll [xs] = xs
+    mergeAll xss  = mergeAll (mergePairs xss)
+    mergePairs (xs:ys:rest) = ascListUnion (\_ v _ -> v) xs ys : mergePairs rest
+    mergePairs rest         = rest
 
 -- | The union of a list of maps, with a combining operation:
 --   (@'unionsWith' f == 'Prelude.foldl' ('unionWith' f) 'empty'@).
 unionsWith :: (Interval k e, Ord k) => (a -> a -> a) -> [IntervalMap k a] -> IntervalMap k a
-unionsWith _ []  = empty
-unionsWith _ [m] = m
-unionsWith f ms = fromDistinctAscList (head (go (L.map toAscList ms)))
-  where
-    f' _ l r = f l r
-    merge m1 m2 = ascListUnion f' m1 m2
-    go [] = []
-    go xs@[_] = xs
-    go (x:y:xs) = go (merge x y : go xs)
+unionsWith f ms = L.foldl' (unionWith f) empty ms
 
 -- | /O(n+m)/. Difference of two maps. 
 -- Return elements of the first map not existing in the second map.
@@ -1058,14 +1059,18 @@ fromListWithKey f xs = L.foldl' ins empty xs
 -- | /O(n)/. Build a map from an ascending list in linear time.
 -- /The precondition (input list is ascending) is not checked./
 fromAscList :: (Interval k e, Eq k) => [(k,v)] -> IntervalMap k v
-fromAscList xs = fromAscListWith (\_ b -> b) xs
+fromAscList xs = fromAscListWith (\new _ -> new) xs
 
 -- | /O(n)/. Build a map from an ascending list in linear time with a combining function for equal keys.
+-- As in 'fromListWith', the function is applied as @f new_value old_value@,
+-- where @new_value@ is the later one in the list.
 -- /The precondition (input list is ascending) is not checked./
 fromAscListWith :: (Interval k e, Eq k) => (a -> a -> a) -> [(k,a)] -> IntervalMap k a 
 fromAscListWith f xs = fromAscListWithKey (\_ a b -> f a b) xs
 
 -- | /O(n)/. Build a map from an ascending list in linear time with a combining function for equal keys.
+-- As in 'fromListWithKey', the function is applied as @f key new_value old_value@,
+-- where @new_value@ is the later one in the list.
 -- /The precondition (input list is ascending) is not checked./
 fromAscListWithKey :: (Interval k e, Eq k) => (k -> a -> a -> a) -> [(k,a)] -> IntervalMap k a 
 fromAscListWithKey f xs = fromDistinctAscList (combineEq f xs)
@@ -1074,7 +1079,7 @@ combineEq :: Eq k => (k -> a -> a -> a) -> [(k,a)] -> [(k,a)]
 combineEq _ [] = []
 combineEq _ xs@[_] = xs
 combineEq f (x@(xk,xv) : xs@((yk,yv) : xs'))
-  | xk == yk  = combineEq f ((xk, f xk xv yv) : xs')
+  | xk == yk  = combineEq f ((xk, f xk yv xv) : xs')
   | otherwise = x : combineEq f xs
 
 
@@ -1095,12 +1100,12 @@ fromDistinctAscList lyst = case h (L.length lyst) lyst of
            | isPerfect n = buildB n xs
            | otherwise   = buildR n (log2 n) xs
 
-    buildB n xs | xs `seq` n <= 0 = error "fromDictinctAscList: buildB 0"
+    buildB n xs | xs `seq` n <= 0 = error "fromDistinctAscList: buildB 0"
                 | n == 1     = case xs of ((k,v):xs') -> T2 (Node B k k v Nil Nil) xs'
-                                          _ -> error "fromDictinctAscList: buildB 1"
+                                          _ -> error "fromDistinctAscList: buildB 1"
                 | otherwise  =
                      case n `quot` 2 of { n' ->
-                     case buildB n' xs of { (T2 _ []) -> error "fromDictinctAscList: buildB n";
+                     case buildB n' xs of { (T2 _ []) -> error "fromDistinctAscList: buildB n";
                                             (T2 l ((k,v):xs')) ->
                      case buildB n' xs' of { (T2 r xs'') ->
                      T2 (mNode B k v l r) xs'' }}}
@@ -1399,18 +1404,15 @@ isProperSubmapOfBy f m1 m2 = go (toAscList m1) (toAscList m2)
 -- | Check red-black-tree and interval search augmentation invariants.
 -- For testing/debugging only.
 valid :: (Interval i k, Ord i) => IntervalMap i v -> Bool
-valid mp = test mp && height mp <= maxHeight (size mp) && validColor mp
+valid mp = test mp && ordered (keys mp) && height mp <= maxHeight (size mp) && validColor mp
   where
     test Nil = True
-    test n@(Node _ _ _ _ l r) = validOrder n && validMax n && test l && test r
+    test n@(Node _ _ _ _ l r) = validMax n && test l && test r
     validMax (Node _ k m _ lo hi) =  m == maxUpper k lo hi
     validMax Nil = True
 
-    validOrder (Node _ _ _ _ Nil Nil) = True
-    validOrder (Node _ k1 _ _ Nil (Node _ k2 _ _ _ _)) = k1 < k2
-    validOrder (Node _ k2 _ _ (Node _ k1 _ _ _ _) Nil) = k1 < k2
-    validOrder (Node _ k2 _ _ (Node _ k1 _ _ _ _) (Node _ k3 _ _ _ _)) = k1 < k2 && k2 < k3
-    validOrder Nil = True
+    -- keys must be strictly ascending in in-order traversal
+    ordered xs = and (zipWith (<) xs (drop 1 xs))
 
     -- validColor parentColor blackCount tree
     validColor n = blackDepth n >= 0

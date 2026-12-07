@@ -28,11 +28,16 @@ precondition is not checked by the various construction functions.
 Since many function names (but not the type name) clash with /Prelude/
 names, this module is usually imported @qualified@, e.g.
 
->  import Data.Generic.IntervalMap.Strict (IntervalMap)
->  import qualified Data.Generic.IntervalMap.Strict as IM
+>  import Data.IntervalMap.Generic.Strict (IntervalMap)
+>  import qualified Data.IntervalMap.Generic.Strict as IM
 
 It offers most of the same functions as 'Data.Map', but the
 key type must be an instance of 'Interval'.
+
+The 'Ord' instance of the key type must order intervals by lower bound
+first; see 'Interval' for the exact requirement.
+'Data.IntervalMap.Generic.Interval.genericCompare' does this.
+
 Some functions differ in asymptotic performance (for example 'size') or
 have not been tuned for efficiency as much as their equivalents in
 'Data.Map' (in particular the various set functions).
@@ -127,6 +132,8 @@ module Data.IntervalMap.Generic.Strict (
             -- ** Fold
             , foldr, foldl
             , foldrWithKey, foldlWithKey
+            , foldr', foldl'
+            , foldrWithKey', foldlWithKey'
             , flattenWith, flattenWithMonotonic
 
             -- * Conversion
@@ -197,9 +204,10 @@ module Data.IntervalMap.Generic.Strict (
 
             ) where
 
-import Prelude hiding (null, lookup, map, filter, foldr, foldl, splitAt)
+import Prelude hiding (Foldable(..), filter, lookup, map, splitAt)
 import qualified Data.List as L
 import Data.Maybe (fromMaybe)
+import qualified Data.IntervalMap.Generic.Base as B
 import Data.IntervalMap.Generic.Base as M hiding (
       singleton
     , insert
@@ -232,6 +240,9 @@ import Data.IntervalMap.Generic.Base as M hiding (
     , fromAscList
     , fromAscListWith
     , fromAscListWithKey
+    , fromDistinctAscList
+    , flattenWith
+    , flattenWithMonotonic
     , mapMaybe
     , mapMaybeWithKey
     , mapEither
@@ -284,7 +295,7 @@ insertWithKey f key value mp  =  key `seq` turnBlack (ins mp)
       case compare key k of
         LT -> balanceL color k v (ins l) r
         GT -> balanceR color k v l (ins r)
-        EQ -> let v' = f k value v in v' `seq` Node color k m v' l r
+        EQ -> let v' = f key value v in v' `seq` Node color k m v' l r
 
 
 -- | /O(log n)/. Combine insert with old values retrieval.
@@ -302,7 +313,7 @@ insertLookupWithKey f key value mp  =  key `seq` (oldval, turnBlack mp')
         GT -> case ins r of
                  (x@(Just _), t') -> (x, Node color k m v l t')
                  (Nothing, t') -> (Nothing, balanceR color k v l t')
-        EQ -> let v' = f k value v in v' `seq` (Just v, Node color k m v' l r)
+        EQ -> let v' = f key value v in v' `seq` (Just v, Node color k m v' l r)
 
 
 -- | /O(log n)/. Update a value at a specific key with the result of the provided function.
@@ -364,14 +375,18 @@ fromListWithKey f xs = L.foldl' ins empty xs
 -- | /O(n)/. Build a map from an ascending list in linear time.
 -- /The precondition (input list is ascending) is not checked./
 fromAscList :: (Interval k e, Eq k) => [(k,v)] -> IntervalMap k v
-fromAscList xs = fromAscListWith (\_ b -> b) xs
+fromAscList xs = fromAscListWith (\new _ -> new) xs
 
 -- | /O(n)/. Build a map from an ascending list in linear time with a combining function for equal keys.
+-- As in 'fromListWith', the function is applied as @f new_value old_value@,
+-- where @new_value@ is the later one in the list.
 -- /The precondition (input list is ascending) is not checked./
 fromAscListWith :: (Interval k e, Eq k) => (a -> a -> a) -> [(k,a)] -> IntervalMap k a 
 fromAscListWith f xs = fromAscListWithKey (\_ a b -> f a b) xs
 
 -- | /O(n)/. Build a map from an ascending list in linear time with a combining function for equal keys.
+-- As in 'fromListWithKey', the function is applied as @f key new_value old_value@,
+-- where @new_value@ is the later one in the list.
 -- /The precondition (input list is ascending) is not checked./
 fromAscListWithKey :: (Interval k e, Eq k) => (k -> a -> a -> a) -> [(k,a)] -> IntervalMap k a
 fromAscListWithKey f xs = fromDistinctAscList (combineEq f xs)
@@ -380,8 +395,29 @@ combineEq :: Eq k => (k -> a -> a -> a) -> [(k,a)] -> [(k,a)]
 combineEq _ [] = []
 combineEq _ xs@[_] = xs
 combineEq f (x@(xk,xv) : xs@((yk,yv) : xs'))
-  | xk == yk  = let v' = f xk xv yv in v' `seq` combineEq f ((xk, v') : xs')
+  | xk == yk  = let v' = f xk yv xv in v' `seq` combineEq f ((xk, v') : xs')
   | otherwise = x : combineEq f xs
+
+-- | /O(n)/. Build a map from an ascending list of elements with distinct keys in linear time.
+-- /The precondition is not checked./
+fromDistinctAscList :: (Interval k e) => [(k,v)] -> IntervalMap k v
+fromDistinctAscList xs = B.fromDistinctAscList (L.map forceValue xs)
+  where forceValue kv@(_,v) = v `seq` kv
+
+-- | /O(n log n)/. Build a new map by combining successive key/value pairs.
+flattenWith :: (Ord k, Interval k e) => ((k,v) -> (k,v) -> Maybe (k,v)) -> IntervalMap k v -> IntervalMap k v
+flattenWith combine m = B.flattenWith (strictCombine combine) m
+
+-- | /O(n)/. Build a new map by combining successive key/value pairs.
+-- Same as 'flattenWith', but works only when the combining functions returns
+-- strictly monotonic key values.
+flattenWithMonotonic :: (Interval k e) => ((k,v) -> (k,v) -> Maybe (k,v)) -> IntervalMap k v -> IntervalMap k v
+flattenWithMonotonic combine m = B.flattenWithMonotonic (strictCombine combine) m
+
+strictCombine :: ((k,v) -> (k,v) -> Maybe (k,v)) -> (k,v) -> (k,v) -> Maybe (k,v)
+strictCombine combine a b = case combine a b of
+                              r@(Just (_,v)) -> v `seq` r
+                              Nothing        -> Nothing
 
 
 -- | /O(n)/. Map a function over all values in the map.
@@ -516,7 +552,7 @@ unionWithKey f m1 m2 = fromDistinctAscList (ascListUnion f (toAscList m1) (toAsc
 -- | The union of a list of maps, with a combining operation:
 --   (@'unionsWith' f == 'Prelude.foldl' ('unionWith' f) 'empty'@).
 unionsWith :: (Interval k e, Ord k) => (a -> a -> a) -> [IntervalMap k a] -> IntervalMap k a
-unionsWith f = L.foldl (unionWith f) empty
+unionsWith f = L.foldl' (unionWith f) empty
 
 -- | /O(n+m)/. Difference with a combining function. 
 -- When two equal keys are

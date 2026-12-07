@@ -12,6 +12,10 @@
 -- are provided (E.g. you might want to have tuples as closed
 -- intervals in one case, and open in another).
 --
+-- The maps and sets built on this class also need an 'Ord' instance for the
+-- interval type, and that instance must be compatible with the interval
+-- structure. See the documentation of 'Interval' for the exact requirement.
+--
 -- Empty intervals, i.e. intervals where 'lowerBound >= upperBound' should be avoided
 -- if possible. If you must use empty intervals, you need to provide implementations
 -- for all operations, as the default implementations do not necessarily work correctly.
@@ -34,6 +38,30 @@ import qualified Data.IntervalMap.Interval as I
 -- | Intervals with endpoints of type @e@.
 -- A minimal instance declaration for a closed interval needs only
 -- to define 'lowerBound' and 'upperBound'.
+--
+-- __Requirement for the 'Ord' instance:__ to use an interval type as key of an
+-- @IntervalMap@ or as element of an @IntervalSet@, its 'Ord' instance must order
+-- intervals by their lower bound first. If two intervals have the same lower bound,
+-- an interval that includes it ('leftClosed') must come before one that does not.
+-- Intervals with the same lower bound and the same 'leftClosed' value may be
+-- ordered in any way, but 'compare' must return 'EQ' only for intervals you
+-- consider the same key.
+--
+-- The search functions (@containing@, @intersecting@, @within@, @splitAt@,
+-- @splitIntersecting@) depend on this order to skip subtrees. This
+-- requirement is not checked: with a different order they silently return
+-- wrong results.
+--
+-- The easiest way to meet the requirement is to define the instance with
+-- 'genericCompare':
+--
+-- > instance Ord MyInterval where
+-- >   compare = genericCompare
+--
+-- A derived 'Ord' instance is correct only if the lower bound is the first field
+-- and all intervals of the type have the same closedness. For example, deriving
+-- 'Ord' for @data Iv = Iv { hi :: Int, lo :: Int }@ sorts by the upper bound,
+-- which breaks the search functions.
 class Ord e => Interval i e | i -> e where
   -- | lower bound
   lowerBound :: i -> e
@@ -46,7 +74,7 @@ class Ord e => Interval i e | i -> e where
   leftClosed :: i -> Bool
   leftClosed  _ = True
 
-  -- | Does the interval include its upper bound bound?
+  -- | Does the interval include its upper bound?
   -- Default is True for all values, i.e. closed intervals.
   rightClosed :: i -> Bool
   rightClosed _ = True
@@ -114,11 +142,18 @@ instance Ord e => Interval (e,e) e where
   upperBound (_,b) = b
 -}
 
+-- | Equality of intervals based on 'lowerBound', 'upperBound', 'leftClosed'
+-- and 'rightClosed'. Can be used to define 'Eq' instances consistent with
+-- 'genericCompare'.
 genericEquals :: (Interval i e) => i -> i -> Bool
 genericEquals a b = lowerBound a == lowerBound b && upperBound a == upperBound b
                     && leftClosed a == leftClosed b
                     && rightClosed a == rightClosed b
 
+-- | Compare intervals by lower bound first (an included lower bound before an
+-- excluded one), then by upper bound (an excluded upper bound before an included
+-- one). Use it to define 'Ord' instances that meet the requirement described at
+-- 'Interval'.
 genericCompare :: (Interval i e) => i -> i -> Ordering
 genericCompare a b = case compareL a b of
                        LT -> LT

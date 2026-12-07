@@ -13,6 +13,10 @@ Closed, open, and half-open intervals can be contained in the same map.
 
 This module implements the same functions as "Data.IntervalMap.Generic.Strict",
 but with value-lazy semantics.
+
+The 'Ord' instance of the key type must order intervals by lower bound
+first; see 'Interval' for the exact requirement.
+'Data.IntervalMap.Generic.Interval.genericCompare' does this.
 -}
 module Data.IntervalMap.Generic.Lazy (
             -- * re-export
@@ -92,6 +96,8 @@ module Data.IntervalMap.Generic.Lazy (
             -- ** Fold
             , foldr, foldl
             , foldrWithKey, foldlWithKey
+            , foldr', foldl'
+            , foldrWithKey', foldlWithKey'
             , flattenWith, flattenWithMonotonic
 
             -- * Conversion
@@ -162,5 +168,5 @@ module Data.IntervalMap.Generic.Lazy (
 
             ) where
 
-import Prelude hiding (filter, foldl, foldr, lookup, map, null, splitAt)
+import Prelude hiding (Foldable(..), filter, lookup, map, splitAt)
 import Data.IntervalMap.Generic.Base

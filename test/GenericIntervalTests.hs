@@ -9,6 +9,8 @@ import Test.QuickCheck
 import Test.QuickCheck.Test (isSuccess)
 
 import Data.IntervalMap.Generic.Interval
+import qualified Data.IntervalMap.Generic.Lazy as GL
+import qualified Data.IntervalMap.Generic.Strict as GS
 
 data IV a = IV !Bool !a !a !Bool deriving (Eq, Show)
 
@@ -155,6 +157,36 @@ check p name = do r <- quickCheckWithResult (stdArgs { maxSuccess = 500 }) p
 			   exitFailure
 
 
+-- An interval with a tag that is ignored by Eq and Ord.
+data Tagged = Tagged (IV Int) String deriving (Show)
+
+instance Eq Tagged where
+  Tagged a _ == Tagged b _ = a == b
+
+instance Ord Tagged where
+  compare (Tagged a _) (Tagged b _) = compare a b
+
+instance Interval Tagged Int where
+  lowerBound (Tagged i _) = lowerBound i
+  upperBound (Tagged i _) = upperBound i
+  leftClosed (Tagged i _) = leftClosed i
+  rightClosed (Tagged i _) = rightClosed i
+
+tagOf :: Tagged -> String
+tagOf (Tagged _ t) = t
+
+-- insertWithKey and insertLookupWithKey pass the key given by the caller to the function.
+prop_insertWithKeyKey =
+  GL.lookup old (GL.insertWithKey f new "" m) == Just "new" &&
+  GS.lookup old (GS.insertWithKey f new "" m) == Just "new" &&
+  GL.lookup old (snd (GL.insertLookupWithKey f new "" m)) == Just "new" &&
+  GS.lookup old (snd (GS.insertLookupWithKey f new "" m)) == Just "new"
+  where
+    old = Tagged c15 "old"
+    new = Tagged c15 "new"
+    m = GL.fromList [(old, ""), (Tagged o15 "x", ""), (Tagged (closedInterval 3 9) "y", "")]
+    f k _ _ = tagOf k
+
 main = do
          check prop_boundsO "boundsO"
 	 check prop_boundsC "boundsC"
@@ -173,4 +205,5 @@ main = do
 	 check prop_contains "contains"
 	 check prop_subsumes "subsumes"
 	 check prop_equals "equals"
+         check prop_insertWithKeyKey "insertWithKey passes the given key"
 	 exitSuccess

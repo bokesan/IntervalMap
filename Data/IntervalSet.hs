@@ -17,12 +17,15 @@
 -- Since many function names (but not the type name) clash with
 -- /Prelude/ names, this module is usually imported @qualified@, e.g.
 --
--- >  import Data.IntervalSet.Strict (IntervalSet)
--- >  import qualified Data.IntervalSet.Strict as IS
+-- >  import Data.IntervalSet (IntervalSet)
+-- >  import qualified Data.IntervalSet as IS
 --
 -- It offers most of the same functions as 'Data.Set', but the member type must be an
 -- instance of 'Interval'. The 'findMin' and 'findMax' functions deviate from their
 -- set counterparts in being total and returning a 'Maybe' value.
+--
+-- The 'Ord' instance of the member type must order intervals by lower bound
+-- first; see 'Interval' for the exact requirement. 'genericCompare' does this.
 -- Some functions differ in asymptotic performance (for example 'size') or have not
 -- been tuned for efficiency as much as their equivalents in 'Data.Set'.
 --
@@ -134,7 +137,6 @@ module Data.IntervalSet (
 import Prelude hiding (Foldable(..), map, filter, splitAt)
 import Data.Bits (shiftR, (.&.))
 import qualified Data.Semigroup as Sem
-import Data.Monoid (Monoid(..))
 import qualified Data.Foldable as Foldable
 import qualified Data.List as L
 import Control.DeepSeq
@@ -596,11 +598,12 @@ union m1 m2 = fromDistinctAscList (ascListUnion (toAscList m1) (toAscList m2))
 unions :: (Interval k e, Ord k) => [IntervalSet k] -> IntervalSet k
 unions []  = empty
 unions [s] = s
-unions iss = fromDistinctAscList (head (go (L.map toAscList iss)))
+unions iss = fromDistinctAscList (mergeAll (L.map toAscList iss))
   where
-    go []       = []
-    go xs@[_]   = xs
-    go (x:y:xs) = go (ascListUnion x y : go xs)
+    mergeAll [xs] = xs
+    mergeAll xss  = mergeAll (mergePairs xss)
+    mergePairs (xs:ys:rest) = ascListUnion xs ys : mergePairs rest
+    mergePairs rest         = rest
 
 -- | /O(n+m)/. Difference of two sets.
 -- Return elements of the first set not existing in the second set.
@@ -652,12 +655,10 @@ toAscList' m xs = foldr (:) xs m
 
 
 
--- | /O(n)/. The list of all values in the set, in no particular order.
+-- | /O(n)/. The list of all values in the set, in ascending order.
+-- Same as 'toAscList'.
 toList :: IntervalSet k -> [k]
-toList s = go s []
-  where
-    go Nil              xs = xs
-    go (Node _ k _ l r) xs = k : go l (go r xs)
+toList s = toAscList s
 
 -- | /O(n)/. The list of all values in the set, in descending order.
 toDescList :: IntervalSet k -> [k]
@@ -698,12 +699,12 @@ fromDistinctAscList lyst = case h (L.length lyst) lyst of
            | isPerfect n = buildB n xs
            | otherwise   = buildR n (log2 n) xs
 
-    buildB n xs | xs `seq` n <= 0 = error "fromDictinctAscList: buildB 0"
+    buildB n xs | xs `seq` n <= 0 = error "fromDistinctAscList: buildB 0"
                 | n == 1     = case xs of (k:xs') -> T2 (Node B k k Nil Nil) xs'
-                                          _ -> error "fromDictinctAscList: buildB 1"
+                                          _ -> error "fromDistinctAscList: buildB 1"
                 | otherwise  =
                      case n `quot` 2 of { n' ->
-                     case buildB n' xs of { (T2 _ []) -> error "fromDictinctAscList: buildB n";
+                     case buildB n' xs of { (T2 _ []) -> error "fromDistinctAscList: buildB n";
                                             (T2 l (k:xs')) ->
                      case buildB n' xs' of { (T2 r xs'') ->
                      T2 (mNode B k l r) xs'' }}}
@@ -914,18 +915,15 @@ maxHeight nodes = 2 * log2 (nodes + 1)
 -- | Check red-black-tree and interval search augmentation invariants.
 -- For testing/debugging only.
 valid :: (Interval i k, Ord i) => IntervalSet i -> Bool
-valid mp = test mp && height mp <= maxHeight (size mp) && validColor mp
+valid mp = test mp && ordered (toAscList mp) && height mp <= maxHeight (size mp) && validColor mp
   where
     test Nil = True
-    test n@(Node _ _ _ l r) = validOrder n && validMax n && test l && test r
+    test n@(Node _ _ _ l r) = validMax n && test l && test r
     validMax (Node _ k m lo hi) =  m == maxUpper k lo hi
     validMax Nil = True
 
-    validOrder (Node _ _ _ Nil Nil) = True
-    validOrder (Node _ k1 _ Nil (Node _ k2 _ _ _)) = k1 < k2
-    validOrder (Node _ k2 _ (Node _ k1 _ _ _) Nil) = k1 < k2
-    validOrder (Node _ k2 _ (Node _ k1 _ _ _) (Node _ k3 _ _ _)) = k1 < k2 && k2 < k3
-    validOrder Nil = True
+    -- keys must be strictly ascending in in-order traversal
+    ordered xs = and (zipWith (<) xs (drop 1 xs))
 
     -- validColor parentColor blackCount tree
     validColor n = blackDepth n >= 0

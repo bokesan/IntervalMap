@@ -6,7 +6,6 @@ import Weigh
 import Control.DeepSeq
 import Prelude hiding (max)
 import System.Random
-import Data.Foldable (foldr)
 
 import Data.IntervalMap.Generic.Interval
 import qualified Data.IntervalSet as S
