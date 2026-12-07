@@ -28,10 +28,20 @@ jobs:
         cabal-version: '3.14.2.0'
 
     # GHC 9.2 is configured to link with gold, which current Ubuntu runner
-    # images no longer provide. Fall back to the default linker.
+    # images no longer provide. Fall back to the default linker. The flag is
+    # set both in GHC's settings file and in the hsc2hs wrapper script.
     - name: Use default linker for GHC 9.2
       if: matrix.ghc == '9.2'
-      run: sed -i 's/-fuse-ld=gold//g' "$(ghc --print-libdir)/settings"
+      run: |
+        prefix=$(realpath "$(ghc --print-libdir)/../../..")
+        files=$(grep -rlI -- '-fuse-ld=gold' "$prefix" || true)
+        if [ -n "$files" ]; then
+          echo "Removing -fuse-ld=gold from:"; echo "$files"
+          echo "$files" | xargs sed -i 's/-fuse-ld=gold//g'
+        fi
+        if grep -rqI -- '-fuse-ld=gold' "$prefix"; then
+          echo "-fuse-ld=gold still present under $prefix"; exit 1
+        fi
 
     - name: Cache
       uses: actions/cache@v5
