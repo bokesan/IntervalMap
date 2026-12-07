@@ -136,6 +136,8 @@ module Data.IntervalMap.Strict (
             -- ** Fold
             , foldr, foldl
             , foldrWithKey, foldlWithKey
+            , foldr', foldl'
+            , foldrWithKey', foldlWithKey'
 
             -- * Flatten
             , flattenWith
@@ -209,7 +211,7 @@ module Data.IntervalMap.Strict (
             ) where
 
 
-import Prelude hiding (filter, foldl, foldr, lookup, map, null, splitAt)
+import Prelude hiding (Foldable(..), filter, lookup, map, splitAt)
 import Data.IntervalMap.Interval as I
 import Data.IntervalMap.Generic.Strict hiding (IntervalMap, flattenWith)
 import qualified Data.IntervalMap.Generic.Strict as M

@@ -127,6 +127,8 @@ module Data.IntervalMap.Generic.Strict (
             -- ** Fold
             , foldr, foldl
             , foldrWithKey, foldlWithKey
+            , foldr', foldl'
+            , foldrWithKey', foldlWithKey'
             , flattenWith, flattenWithMonotonic
 
             -- * Conversion
@@ -197,7 +199,7 @@ module Data.IntervalMap.Generic.Strict (
 
             ) where
 
-import Prelude hiding (null, lookup, map, filter, foldr, foldl, splitAt)
+import Prelude hiding (Foldable(..), filter, lookup, map, splitAt)
 import qualified Data.List as L
 import Data.Maybe (fromMaybe)
 import qualified Data.IntervalMap.Generic.Base as B

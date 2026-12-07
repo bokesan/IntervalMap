@@ -92,6 +92,8 @@ module Data.IntervalMap.Generic.Lazy (
             -- ** Fold
             , foldr, foldl
             , foldrWithKey, foldlWithKey
+            , foldr', foldl'
+            , foldrWithKey', foldlWithKey'
             , flattenWith, flattenWithMonotonic
 
             -- * Conversion
@@ -162,5 +164,5 @@ module Data.IntervalMap.Generic.Lazy (
 
             ) where
 
-import Prelude hiding (filter, foldl, foldr, lookup, map, null, splitAt)
+import Prelude hiding (Foldable(..), filter, lookup, map, splitAt)
 import Data.IntervalMap.Generic.Base
