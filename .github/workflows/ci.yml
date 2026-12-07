@@ -27,6 +27,12 @@ jobs:
         ghc-version: ${{ matrix.ghc }}
         cabal-version: '3.14.2.0'
 
+    # GHC 9.2 is configured to link with gold, which current Ubuntu runner
+    # images no longer provide. Fall back to the default linker.
+    - name: Use default linker for GHC 9.2
+      if: matrix.ghc == '9.2'
+      run: sed -i 's/-fuse-ld=gold//g' "$(ghc --print-libdir)/settings"
+
     - name: Cache
       uses: actions/cache@v5
       env:
