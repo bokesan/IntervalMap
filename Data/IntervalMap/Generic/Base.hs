@@ -522,7 +522,7 @@ insertWithKey f key value mp  =  key `seq` turnBlack (ins mp)
       case compare key k of
         LT -> balanceL color k v (ins l) r
         GT -> balanceR color k v l (ins r)
-        EQ -> Node color k m (f k value v) l r
+        EQ -> Node color k m (f key value v) l r
 
 -- | /O(log n)/. Combine insert with old values retrieval.
 insertLookupWithKey :: (Interval k e, Ord k) => (k -> v -> v -> v) -> k -> v -> IntervalMap k v -> (Maybe v, IntervalMap k v)
@@ -539,7 +539,7 @@ insertLookupWithKey f key value mp  =  key `seq` (oldval, turnBlack mp')
         GT -> case ins r of
                  (x@(Just _), t') -> (x, Node color k m v l t')
                  (Nothing, t') -> (Nothing, balanceR color k v l t')
-        EQ -> (Just v, Node color k m (f k value v) l r)
+        EQ -> (Just v, Node color k m (f key value v) l r)
 
 
 balanceL :: (Interval k e) => Color -> k -> v -> IntervalMap k v -> IntervalMap k v -> IntervalMap k v

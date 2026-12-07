@@ -288,7 +288,7 @@ insertWithKey f key value mp  =  key `seq` turnBlack (ins mp)
       case compare key k of
         LT -> balanceL color k v (ins l) r
         GT -> balanceR color k v l (ins r)
-        EQ -> let v' = f k value v in v' `seq` Node color k m v' l r
+        EQ -> let v' = f key value v in v' `seq` Node color k m v' l r
 
 
 -- | /O(log n)/. Combine insert with old values retrieval.
@@ -306,7 +306,7 @@ insertLookupWithKey f key value mp  =  key `seq` (oldval, turnBlack mp')
         GT -> case ins r of
                  (x@(Just _), t') -> (x, Node color k m v l t')
                  (Nothing, t') -> (Nothing, balanceR color k v l t')
-        EQ -> let v' = f k value v in v' `seq` (Just v, Node color k m v' l r)
+        EQ -> let v' = f key value v in v' `seq` (Just v, Node color k m v' l r)
 
 
 -- | /O(log n)/. Update a value at a specific key with the result of the provided function.
