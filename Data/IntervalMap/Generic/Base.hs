@@ -1403,18 +1403,15 @@ isProperSubmapOfBy f m1 m2 = go (toAscList m1) (toAscList m2)
 -- | Check red-black-tree and interval search augmentation invariants.
 -- For testing/debugging only.
 valid :: (Interval i k, Ord i) => IntervalMap i v -> Bool
-valid mp = test mp && height mp <= maxHeight (size mp) && validColor mp
+valid mp = test mp && ordered (keys mp) && height mp <= maxHeight (size mp) && validColor mp
   where
     test Nil = True
-    test n@(Node _ _ _ _ l r) = validOrder n && validMax n && test l && test r
+    test n@(Node _ _ _ _ l r) = validMax n && test l && test r
     validMax (Node _ k m _ lo hi) =  m == maxUpper k lo hi
     validMax Nil = True
 
-    validOrder (Node _ _ _ _ Nil Nil) = True
-    validOrder (Node _ k1 _ _ Nil (Node _ k2 _ _ _ _)) = k1 < k2
-    validOrder (Node _ k2 _ _ (Node _ k1 _ _ _ _) Nil) = k1 < k2
-    validOrder (Node _ k2 _ _ (Node _ k1 _ _ _ _) (Node _ k3 _ _ _ _)) = k1 < k2 && k2 < k3
-    validOrder Nil = True
+    -- keys must be strictly ascending in in-order traversal
+    ordered xs = and (zipWith (<) xs (drop 1 xs))
 
     -- validColor parentColor blackCount tree
     validColor n = blackDepth n >= 0
