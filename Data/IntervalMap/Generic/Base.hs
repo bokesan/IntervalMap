@@ -21,8 +21,8 @@
 -- Since many function names (but not the type name) clash with
 -- /Prelude/ names, this module is usually imported @qualified@, e.g.
 --
--- >  import Data.Generic.IntervalMap.Strict (IntervalMap)
--- >  import qualified Data.Generic.IntervalMap.Strict as IM
+-- >  import Data.IntervalMap.Generic.Strict (IntervalMap)
+-- >  import qualified Data.IntervalMap.Generic.Strict as IM
 --
 -- It offers most of the same functions as 'Data.Map', but the key type must be an
 -- instance of 'Interval'.
@@ -571,7 +571,7 @@ findMin Nil = error "IntervalMap.findMin: empty map"
 findMax :: IntervalMap k v -> (k, v)
 findMax (Node _ k _ v _ Nil) = (k,v)
 findMax (Node _ _ _ _ _ r) = findMax r
-findMax Nil = error "IntervalMap.findMin: empty map"
+findMax Nil = error "IntervalMap.findMax: empty map"
 
 -- | /O(log n)/. Returns the smallest key and its associated value.
 lookupMin :: IntervalMap k v -> Maybe (k, v)
@@ -1099,12 +1099,12 @@ fromDistinctAscList lyst = case h (L.length lyst) lyst of
            | isPerfect n = buildB n xs
            | otherwise   = buildR n (log2 n) xs
 
-    buildB n xs | xs `seq` n <= 0 = error "fromDictinctAscList: buildB 0"
+    buildB n xs | xs `seq` n <= 0 = error "fromDistinctAscList: buildB 0"
                 | n == 1     = case xs of ((k,v):xs') -> T2 (Node B k k v Nil Nil) xs'
-                                          _ -> error "fromDictinctAscList: buildB 1"
+                                          _ -> error "fromDistinctAscList: buildB 1"
                 | otherwise  =
                      case n `quot` 2 of { n' ->
-                     case buildB n' xs of { (T2 _ []) -> error "fromDictinctAscList: buildB n";
+                     case buildB n' xs of { (T2 _ []) -> error "fromDistinctAscList: buildB n";
                                             (T2 l ((k,v):xs')) ->
                      case buildB n' xs' of { (T2 r xs'') ->
                      T2 (mNode B k v l r) xs'' }}}

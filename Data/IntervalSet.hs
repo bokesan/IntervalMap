@@ -17,8 +17,8 @@
 -- Since many function names (but not the type name) clash with
 -- /Prelude/ names, this module is usually imported @qualified@, e.g.
 --
--- >  import Data.IntervalSet.Strict (IntervalSet)
--- >  import qualified Data.IntervalSet.Strict as IS
+-- >  import Data.IntervalSet (IntervalSet)
+-- >  import qualified Data.IntervalSet as IS
 --
 -- It offers most of the same functions as 'Data.Set', but the member type must be an
 -- instance of 'Interval'. The 'findMin' and 'findMax' functions deviate from their
@@ -697,12 +697,12 @@ fromDistinctAscList lyst = case h (L.length lyst) lyst of
            | isPerfect n = buildB n xs
            | otherwise   = buildR n (log2 n) xs
 
-    buildB n xs | xs `seq` n <= 0 = error "fromDictinctAscList: buildB 0"
+    buildB n xs | xs `seq` n <= 0 = error "fromDistinctAscList: buildB 0"
                 | n == 1     = case xs of (k:xs') -> T2 (Node B k k Nil Nil) xs'
-                                          _ -> error "fromDictinctAscList: buildB 1"
+                                          _ -> error "fromDistinctAscList: buildB 1"
                 | otherwise  =
                      case n `quot` 2 of { n' ->
-                     case buildB n' xs of { (T2 _ []) -> error "fromDictinctAscList: buildB n";
+                     case buildB n' xs of { (T2 _ []) -> error "fromDistinctAscList: buildB n";
                                             (T2 l (k:xs')) ->
                      case buildB n' xs' of { (T2 r xs'') ->
                      T2 (mNode B k l r) xs'' }}}

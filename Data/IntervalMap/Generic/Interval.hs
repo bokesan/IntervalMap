@@ -46,7 +46,7 @@ class Ord e => Interval i e | i -> e where
   leftClosed :: i -> Bool
   leftClosed  _ = True
 
-  -- | Does the interval include its upper bound bound?
+  -- | Does the interval include its upper bound?
   -- Default is True for all values, i.e. closed intervals.
   rightClosed :: i -> Bool
   rightClosed _ = True

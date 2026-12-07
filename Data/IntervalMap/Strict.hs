@@ -28,8 +28,8 @@ precondition is not checked by the various construction functions.
 Since many function names (but not the type name) clash with /Prelude/
 names, this module is usually imported @qualified@, e.g.
 
->  import Data.IntervalMap (IvMap)
->  import qualified Data.IntervalMap as IvMap
+>  import Data.IntervalMap.Strict (IntervalMap)
+>  import qualified Data.IntervalMap.Strict as IM
 
 It offers most of the same functions as 'Data.Map', but uses
 'Interval' /k/ instead of just /k/ as the key type. Some of the
