@@ -1,3 +1,20 @@
+0.7.0.0  Require GHC 9.2 or later (base >= 4.16).
+         Breaking: fromAscListWith and fromAscListWithKey now apply the combining
+           function as f new old, like fromListWith and Data.Map.
+         Breaking: unionsWith is now foldl (unionWith f) empty, as documented;
+           results differ for non-associative functions.
+         Breaking: IntervalSet.toList (and show) now return ascending order.
+         Breaking: insertWithKey and insertLookupWithKey pass the given key to
+           the combining function, as documented.
+         Bugfix: the Strict versions of fromAscList, fromAscListWith,
+           fromAscListWithKey, fromDistinctAscList, flattenWith and
+           flattenWithMonotonic did not force the values.
+         Export foldr', foldl', foldrWithKey' and foldlWithKey' from the map modules.
+         unions merges in O(n log k) instead of O(n k).
+         valid checks the global key order.
+         Document the Ord requirement for generic interval keys.
+         Fix error message of findMax and documentation typos.
+
 0.6.2.4  Fix build error of benchmarks with ghc 9.12
 0.6.2.3  Fix benchmark broken by fingertree adding its own NFData instance
 0.6.2.2  Remove SegmentTree from benchmarks because it does not compile with current ghc/cabal

@@ -1,5 +1,5 @@
 Name:                IntervalMap
-Version:             0.6.2.4
+Version:             0.7.0.0
 Stability:           experimental
 Synopsis:            Containers for intervals, with efficient search.
 Homepage:            https://www.chr-breitkopf.de/comp/IntervalMap
