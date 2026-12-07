@@ -545,7 +545,7 @@ unionWithKey f m1 m2 = fromDistinctAscList (ascListUnion f (toAscList m1) (toAsc
 -- | The union of a list of maps, with a combining operation:
 --   (@'unionsWith' f == 'Prelude.foldl' ('unionWith' f) 'empty'@).
 unionsWith :: (Interval k e, Ord k) => (a -> a -> a) -> [IntervalMap k a] -> IntervalMap k a
-unionsWith f = L.foldl (unionWith f) empty
+unionsWith f = L.foldl' (unionWith f) empty
 
 -- | /O(n+m)/. Difference with a combining function. 
 -- When two equal keys are

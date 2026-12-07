@@ -942,20 +942,20 @@ unionWithKey f m1 m2 = fromDistinctAscList (ascListUnion f (toAscList m1) (toAsc
 -- | The union of a list of maps:
 --   (@'unions' == 'Prelude.foldl' 'union' 'empty'@).
 unions :: (Interval k e, Ord k) => [IntervalMap k a] -> IntervalMap k a
-unions ms = unionsWith const ms
+unions []  = empty
+unions [m] = m
+unions ms  = fromDistinctAscList (mergeAll (L.map toAscList ms))
+  where
+    -- merge pairwise; left-biased union is associative, so the grouping does not matter
+    mergeAll [xs] = xs
+    mergeAll xss  = mergeAll (mergePairs xss)
+    mergePairs (xs:ys:rest) = ascListUnion (\_ v _ -> v) xs ys : mergePairs rest
+    mergePairs rest         = rest
 
 -- | The union of a list of maps, with a combining operation:
 --   (@'unionsWith' f == 'Prelude.foldl' ('unionWith' f) 'empty'@).
 unionsWith :: (Interval k e, Ord k) => (a -> a -> a) -> [IntervalMap k a] -> IntervalMap k a
-unionsWith _ []  = empty
-unionsWith _ [m] = m
-unionsWith f ms = fromDistinctAscList (head (go (L.map toAscList ms)))
-  where
-    f' _ l r = f l r
-    merge m1 m2 = ascListUnion f' m1 m2
-    go [] = []
-    go xs@[_] = xs
-    go (x:y:xs) = go (merge x y : go xs)
+unionsWith f ms = L.foldl' (unionWith f) empty ms
 
 -- | /O(n+m)/. Difference of two maps. 
 -- Return elements of the first map not existing in the second map.

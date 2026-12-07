@@ -387,6 +387,11 @@ prop_unionWithKey (IMI m1) (IMI m2) =  M.size m' == M.size m1 + numNotInM1 0 (M.
 prop_unions ims = M.unions ms == Prelude.foldl M.union empty ms
   where ms = [m | IMI m <- ims]
 
+-- unionsWith must agree with its definition even for a non-associative function.
+prop_unionsWith ims = M.unionsWith (-) ms == Prelude.foldl (M.unionWith (-)) empty ms &&
+                      S.unionsWith (-) ms == Prelude.foldl (S.unionWith (-)) empty ms
+  where ms = [m | IMI m <- ims]
+
 
 prop_difference (IMI m1) (IMI m2) =  M.valid m' && m' == Prelude.foldr M.delete m1 (M.keys m2)
   where m' = m1 M.\\ m2
@@ -575,6 +580,7 @@ main = do
           check prop_union "union"
           check prop_unionWithKey "unionWithKey"
           check prop_unions "unions"
+          check prop_unionsWith "unionsWith"
           check prop_difference "difference"
           check prop_intersection "intersection"
           check prop_filter "filter"

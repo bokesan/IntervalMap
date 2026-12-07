@@ -596,11 +596,12 @@ union m1 m2 = fromDistinctAscList (ascListUnion (toAscList m1) (toAscList m2))
 unions :: (Interval k e, Ord k) => [IntervalSet k] -> IntervalSet k
 unions []  = empty
 unions [s] = s
-unions iss = fromDistinctAscList (head (go (L.map toAscList iss)))
+unions iss = fromDistinctAscList (mergeAll (L.map toAscList iss))
   where
-    go []       = []
-    go xs@[_]   = xs
-    go (x:y:xs) = go (ascListUnion x y : go xs)
+    mergeAll [xs] = xs
+    mergeAll xss  = mergeAll (mergePairs xss)
+    mergePairs (xs:ys:rest) = ascListUnion xs ys : mergePairs rest
+    mergePairs rest         = rest
 
 -- | /O(n+m)/. Difference of two sets.
 -- Return elements of the first set not existing in the second set.
