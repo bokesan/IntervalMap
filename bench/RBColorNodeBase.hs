@@ -57,9 +57,6 @@ module RBColorNodeBase (
 
 import Prelude hiding (null, lookup, map, filter, foldr, foldl)
 import Data.Bits (shiftR, (.&.))
-import Data.Monoid (Monoid(..))
-import Control.Applicative (Applicative(..), (<$>))
-import Data.Traversable (Traversable(traverse))
 import qualified Data.Foldable as Foldable
 import qualified Data.List as L
 import qualified Data.Set as Set

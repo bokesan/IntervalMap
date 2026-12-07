@@ -7,7 +7,6 @@ import Criterion.Types (Config(..))
 import Control.DeepSeq
 import Prelude hiding (lookup, max, foldr)
 import System.Random
-import Data.Foldable (foldr)
 import Data.List (sort)
 
 import Data.IntervalMap.Generic.Interval

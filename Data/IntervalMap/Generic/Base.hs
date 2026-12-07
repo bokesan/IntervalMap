@@ -207,9 +207,7 @@ import Prelude hiding (Foldable(..), lookup, map, filter, splitAt)
 import Data.Maybe (fromMaybe, fromJust)
 import Data.Bits (shiftR, (.&.))
 import qualified Data.Semigroup as Sem
-import Data.Monoid (Monoid(..))
-import Control.Applicative (Applicative(..), (<$>), (<|>))
-import Data.Traversable (Traversable(traverse))
+import Control.Applicative ((<|>))
 import qualified Data.Foldable as Foldable
 import qualified Data.List as L
 import qualified Data.Set as Set

@@ -137,7 +137,6 @@ module Data.IntervalSet (
 import Prelude hiding (Foldable(..), map, filter, splitAt)
 import Data.Bits (shiftR, (.&.))
 import qualified Data.Semigroup as Sem
-import Data.Monoid (Monoid(..))
 import qualified Data.Foldable as Foldable
 import qualified Data.List as L
 import Control.DeepSeq
