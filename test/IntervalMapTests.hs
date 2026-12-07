@@ -472,6 +472,19 @@ mfilter p m = M.filterWithKey (\k _ -> p k) m
     
 prop_readShow (IMI m) = m == read (show m)
 
+-- fromAscListWith must apply the combining function like fromListWith.
+prop_fromAscListWith :: [(II,Int)] -> Bool
+prop_fromAscListWith lyst = M.valid m && M.toList m == M.toList (M.fromListWith (++) xs)
+  where
+    xs = sortBy (\(k1,_) (k2,_) -> compare k1 k2) [(k, show v) | (II k, v) <- lyst, not (isEmpty k)]
+    m = M.fromAscListWith (++) xs
+
+prop_fromAscListWithStrict :: [(II,Int)] -> Bool
+prop_fromAscListWithStrict lyst = S.valid m && S.toList m == S.toList (S.fromListWith (++) xs)
+  where
+    xs = sortBy (\(k1,_) (k2,_) -> compare k1 k2) [(k, show v) | (II k, v) <- lyst, not (isEmpty k)]
+    m = S.fromAscListWith (++) xs
+
 -- The construction functions of the strict API must force the values.
 prop_strictConstruction :: Property
 prop_strictConstruction = ioProperty $ fmap and $ sequence
@@ -554,6 +567,8 @@ main = do
           check prop_mapAccum "mapAccum"
           check prop_foldr "foldr"
           check prop_fromAscList "fromAscList"
+          check prop_fromAscListWith "fromAscListWith"
+          check prop_fromAscListWithStrict "fromAscListWith (strict)"
           check prop_adjust "adjust"
           check prop_update "update"
           check prop_alter "alter"

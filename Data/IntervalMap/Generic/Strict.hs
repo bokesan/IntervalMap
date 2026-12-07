@@ -368,14 +368,18 @@ fromListWithKey f xs = L.foldl' ins empty xs
 -- | /O(n)/. Build a map from an ascending list in linear time.
 -- /The precondition (input list is ascending) is not checked./
 fromAscList :: (Interval k e, Eq k) => [(k,v)] -> IntervalMap k v
-fromAscList xs = fromAscListWith (\_ b -> b) xs
+fromAscList xs = fromAscListWith (\new _ -> new) xs
 
 -- | /O(n)/. Build a map from an ascending list in linear time with a combining function for equal keys.
+-- As in 'fromListWith', the function is applied as @f new_value old_value@,
+-- where @new_value@ is the later one in the list.
 -- /The precondition (input list is ascending) is not checked./
 fromAscListWith :: (Interval k e, Eq k) => (a -> a -> a) -> [(k,a)] -> IntervalMap k a 
 fromAscListWith f xs = fromAscListWithKey (\_ a b -> f a b) xs
 
 -- | /O(n)/. Build a map from an ascending list in linear time with a combining function for equal keys.
+-- As in 'fromListWithKey', the function is applied as @f key new_value old_value@,
+-- where @new_value@ is the later one in the list.
 -- /The precondition (input list is ascending) is not checked./
 fromAscListWithKey :: (Interval k e, Eq k) => (k -> a -> a -> a) -> [(k,a)] -> IntervalMap k a
 fromAscListWithKey f xs = fromDistinctAscList (combineEq f xs)
@@ -384,7 +388,7 @@ combineEq :: Eq k => (k -> a -> a -> a) -> [(k,a)] -> [(k,a)]
 combineEq _ [] = []
 combineEq _ xs@[_] = xs
 combineEq f (x@(xk,xv) : xs@((yk,yv) : xs'))
-  | xk == yk  = let v' = f xk xv yv in v' `seq` combineEq f ((xk, v') : xs')
+  | xk == yk  = let v' = f xk yv xv in v' `seq` combineEq f ((xk, v') : xs')
   | otherwise = x : combineEq f xs
 
 -- | /O(n)/. Build a map from an ascending list of elements with distinct keys in linear time.
