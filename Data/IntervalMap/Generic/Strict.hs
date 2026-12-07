@@ -33,6 +33,11 @@ names, this module is usually imported @qualified@, e.g.
 
 It offers most of the same functions as 'Data.Map', but the
 key type must be an instance of 'Interval'.
+
+The 'Ord' instance of the key type must order intervals by lower bound
+first; see 'Interval' for the exact requirement.
+'Data.IntervalMap.Generic.Interval.genericCompare' does this.
+
 Some functions differ in asymptotic performance (for example 'size') or
 have not been tuned for efficiency as much as their equivalents in
 'Data.Map' (in particular the various set functions).
