@@ -7,6 +7,9 @@ import Test.QuickCheck.Test (isSuccess)
 import Data.List ((\\), sort, sortBy, minimumBy)
 import Data.Maybe (isNothing)
 import Control.Monad (foldM)
+import Control.Exception (SomeException, evaluate, try)
+
+import qualified Data.IntervalMap.Strict as S
 
 import Data.IntervalMap as M
 import Data.IntervalMap.Interval
@@ -469,6 +472,21 @@ mfilter p m = M.filterWithKey (\k _ -> p k) m
     
 prop_readShow (IMI m) = m == read (show m)
 
+-- The construction functions of the strict API must force the values.
+prop_strictConstruction :: Property
+prop_strictConstruction = ioProperty $ fmap and $ sequence
+    [ isBottom (S.fromAscList [(a, undefined), (b, 1)])
+    , isBottom (S.fromAscListWith (+) [(a, undefined), (b, 1)])
+    , isBottom (S.fromAscListWithKey (\_ x y -> x + y) [(a, 1), (b, undefined)])
+    , isBottom (S.fromDistinctAscList [(a, 1), (b, undefined)])
+    ]
+  where
+    a = ClosedInterval 1 2
+    b = ClosedInterval 3 4
+    isBottom :: S.IntervalMap Int Int -> IO Bool
+    isBottom m = do r <- try (evaluate m)
+                    return (either (\e -> const True (e :: SomeException)) (const False) r)
+
 prop_flatten (IMI m) = let m' = M.flattenWith (+) m in
                        M.valid m' &&
                        sum (M.elems m) == sum (M.elems m') &&
@@ -554,6 +572,7 @@ main = do
           check prop_properSubmap "proper submap"
           check prop_flatten "flattenWith"
           check prop_readShow "read/show"
+          check prop_strictConstruction "strict construction"
           putStrLn ("deep100L: " ++ show (M.showStats deep100L))
           putStrLn ("deep100R: " ++ show (M.showStats deep100R))
           exitSuccess

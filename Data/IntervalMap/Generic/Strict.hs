@@ -200,6 +200,7 @@ module Data.IntervalMap.Generic.Strict (
 import Prelude hiding (null, lookup, map, filter, foldr, foldl, splitAt)
 import qualified Data.List as L
 import Data.Maybe (fromMaybe)
+import qualified Data.IntervalMap.Generic.Base as B
 import Data.IntervalMap.Generic.Base as M hiding (
       singleton
     , insert
@@ -232,6 +233,9 @@ import Data.IntervalMap.Generic.Base as M hiding (
     , fromAscList
     , fromAscListWith
     , fromAscListWithKey
+    , fromDistinctAscList
+    , flattenWith
+    , flattenWithMonotonic
     , mapMaybe
     , mapMaybeWithKey
     , mapEither
@@ -382,6 +386,27 @@ combineEq _ xs@[_] = xs
 combineEq f (x@(xk,xv) : xs@((yk,yv) : xs'))
   | xk == yk  = let v' = f xk xv yv in v' `seq` combineEq f ((xk, v') : xs')
   | otherwise = x : combineEq f xs
+
+-- | /O(n)/. Build a map from an ascending list of elements with distinct keys in linear time.
+-- /The precondition is not checked./
+fromDistinctAscList :: (Interval k e) => [(k,v)] -> IntervalMap k v
+fromDistinctAscList xs = B.fromDistinctAscList (L.map forceValue xs)
+  where forceValue kv@(_,v) = v `seq` kv
+
+-- | /O(n log n)/. Build a new map by combining successive key/value pairs.
+flattenWith :: (Ord k, Interval k e) => ((k,v) -> (k,v) -> Maybe (k,v)) -> IntervalMap k v -> IntervalMap k v
+flattenWith combine m = B.flattenWith (strictCombine combine) m
+
+-- | /O(n)/. Build a new map by combining successive key/value pairs.
+-- Same as 'flattenWith', but works only when the combining functions returns
+-- strictly monotonic key values.
+flattenWithMonotonic :: (Interval k e) => ((k,v) -> (k,v) -> Maybe (k,v)) -> IntervalMap k v -> IntervalMap k v
+flattenWithMonotonic combine m = B.flattenWithMonotonic (strictCombine combine) m
+
+strictCombine :: ((k,v) -> (k,v) -> Maybe (k,v)) -> (k,v) -> (k,v) -> Maybe (k,v)
+strictCombine combine a b = case combine a b of
+                              r@(Just (_,v)) -> v `seq` r
+                              Nothing        -> Nothing
 
 
 -- | /O(n)/. Map a function over all values in the map.
